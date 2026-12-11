@@ -1,5 +1,5 @@
 /* Rodel Vergleich – Service Worker: offline, Updates im Hintergrund, PDFs per „Teilen“ */
-const CACHE = 'rodelvergleich-20261211115611';
+const CACHE = 'rodelvergleich-20261211121205';
 const FILES = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== 'share-inbox').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
