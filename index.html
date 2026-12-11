@@ -192,6 +192,60 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
 .tf-info{flex:1;min-width:0;display:flex;gap:14px;align-items:center;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
 .tf-info::-webkit-scrollbar{display:none}
 .tf-info > *,.tf-actions{flex:none}.tf-actions{display:flex;gap:8px}
+/* ===== Kompakt: Tablet quer mit wenig Höhe (z. B. Android 1205×753) ===== */
+@media (min-width:1001px) and (max-height:860px){
+  :root{font-size:16px;--nav:84px}
+  main{padding:12px 18px calc(64px + env(safe-area-inset-bottom));gap:10px}
+  h1{font-size:20px;font-weight:650}h2{font-size:18px;font-weight:650}h3{font-size:16px;font-weight:650}
+  .sub{font-size:14.5px;margin:0}
+  nav.rail .brand{font-size:10.5px;font-weight:700}
+  nav.rail button{min-height:58px;font-size:12px;font-weight:500;gap:4px}nav.rail button.on{font-weight:600}
+  nav.rail button svg{width:22px;height:22px;stroke-width:1.8}
+  .cockpit-head{padding:8px 14px}
+  .cockpit-title{font-size:15px;font-weight:700;letter-spacing:.06em}
+  .cockpit-meta{font-size:13px}.cockpit-meta b{font-weight:600}
+  .status-chip{font-size:12.5px;padding:4px 10px;font-weight:500}
+  .cockpit-tabs{padding:3px}
+  .cockpit-tabs button{font-size:14px;min-height:40px;padding:6px 12px;font-weight:500}.cockpit-tabs button.on{font-weight:600}
+  .card{padding:14px 16px}
+  .acc-h{min-height:52px;padding:10px 16px;gap:12px}
+  .acc-t{font-size:16px;font-weight:600}.acc-s{font-size:14px}.acc-s b{font-weight:600}
+  .acc-n{width:28px;height:28px;font-size:13px;font-weight:700}
+  .chev{font-size:26px}
+  .acc-b{padding:14px 16px 16px}
+  .btn{min-height:42px;font-size:14.5px;font-weight:500;padding:8px 14px}
+  .btn.small{min-height:40px;font-size:13.5px;padding:6px 12px}
+  .btn.primary{font-weight:600}
+  .pill{min-height:40px;font-size:14.5px;padding:6px 14px}.pill.on{font-weight:600}
+  .seg button{min-height:40px;font-size:14.5px;font-weight:500;padding:6px 12px}
+  .person{min-height:46px;font-size:15px;padding:8px 12px}
+  label.f{font-size:13.5px;font-weight:500}
+  input[type=text],input[type=date],select,textarea{min-height:42px;font-size:15px}
+  .kpi{gap:10px}.kpi > div{padding:10px 12px}
+  .kpi b{font-size:20px;font-weight:650}.kpi span{font-size:12.5px}
+  .big{font-size:24px;font-weight:700}
+  span.pos,span.neg,b.pos,b.neg{font-weight:600}
+  table.t{font-size:14.5px}
+  table.t th,table.t td{padding:8px 10px}
+  table.t th{font-size:12px;font-weight:600}
+  table.t td b{font-weight:600}
+  table.t td small{font-size:12.5px}
+  .hint{font-size:14.5px;padding:10px 14px;line-height:1.45}
+  .warnbox{font-size:14px;padding:10px 14px}
+  .legend{font-size:13.5px;gap:12px;margin-top:6px}
+  .legend i{height:4px}
+  .chart path[stroke-width="4"]{stroke-width:3}
+  .chart circle[r="7"]{r:5}
+  .list-item{padding:12px 4px}.list-item .meta b{font-size:17px;font-weight:600}
+  .telemetry-footer{font-size:12.5px;padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+  .telemetry-footer b{font-weight:500}
+  .telemetry-footer .btn.small{min-height:38px}
+  .card.steps{display:grid;grid-template-columns:1fr 1fr}
+  .card.steps > .acc.step{border-bottom:1px solid var(--line);min-width:0}
+  .card.steps > .acc.step:nth-child(odd):not(.open){border-right:1px solid var(--line)}
+  .card.steps > .acc.step.open{grid-column:1 / -1}
+  .kpi b.pos,.kpi b.neg{font-size:18px;padding:1px 8px}
+}
 .telemetry-footer .btn.small{min-height:44px}
 .view-tabs{position:sticky;top:max(8px,env(safe-area-inset-top));z-index:15;align-self:flex-start;box-shadow:0 6px 18px rgba(0,0,0,.28)}
 .tbl-wrap{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
@@ -698,7 +752,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
 </script><script>/* ===== Kleine SVG-Diagramm-Bibliothek (offline, ohne Fremdbibliothek) ===== */
 (function (root) {
   'use strict';
-  const W = 880;
+  let W = 880, HF = 1;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let n = 0; const id = () => 'ch' + (++n) + Math.random().toString(36).slice(2, 6);
 
@@ -722,7 +776,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
 
   // Linien: series [{name,color,values,dash,width,tips}]
   function line(opts) {
-    const h = opts.height || 380, labels = opts.labels, yFmt = opts.yFmt || (v => v);
+    const h = Math.round((opts.height || 380) * HF), labels = opts.labels, yFmt = opts.yFmt || (v => v);
     const vals = opts.series.flatMap(s => s.values).filter(v => v != null && isFinite(v));
     if (!vals.length) return '<div class="empty">Keine Daten für diese Grafik.</div>';
     let mn = Math.min(...vals), mx = Math.max(...vals);
@@ -755,7 +809,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
 
   // Gruppierte Balken: labels = Gruppen, series [{name,color,values}]
   function bars(opts) {
-    const h = opts.height || 380, labels = opts.labels, yFmt = opts.yFmt || (v => v);
+    const h = Math.round((opts.height || 380) * HF), labels = opts.labels, yFmt = opts.yFmt || (v => v);
     const vals = opts.series.flatMap(s => s.values).filter(v => v != null && isFinite(v));
     if (!vals.length) return '<div class="empty">Keine Daten für diese Grafik.</div>';
     let mn = Math.min(...vals), mx = Math.max(...vals);
@@ -784,7 +838,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
   }
 
   function scatter(opts) {
-    const h = opts.height || 360, pts = opts.points.filter(p => p.x != null && p.y != null);
+    const h = Math.round((opts.height || 360) * HF), pts = opts.points.filter(p => p.x != null && p.y != null);
     if (!pts.length) return '<div class="empty">Keine Daten für diese Grafik.</div>';
     const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
     const xt = niceTicks(Math.min(...xs), Math.max(...xs)), yt = niceTicks(Math.min(...ys), Math.max(...ys));
@@ -831,7 +885,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
   }
 
-  root.Charts = { line, bars, scatter, legend, toPng, esc };
+  root.Charts = { line, bars, scatter, legend, toPng, esc, setSize: (w, hf) => { W = w; HF = hf; } };
 })(window);
 </script><script>/* ===== App-Oberfläche (eine Codebasis, drei Varianten über APP_CONFIG) ===== */
 (function () {
@@ -954,6 +1008,8 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
     const y = window.scrollY;
     const nav = `<nav class="rail"><div class="brand">${CFG.brand}</div>` + CFG.nav.filter(n => n.id !== 'statistik' || F.stats !== false).map(n => `<button class="${S.page === n.id ? 'on' : ''}" data-a="page" data-id="${n.id}">${icon(n.icon)}<span>${n.label}</span></button>`).join('') + `<div id="syncbadge" style="margin-top:auto;text-align:center;font-size:13px;color:var(--muted);line-height:1.4">${S.cloud ? syncBadge() : ''}</div></nav>`;
     const pages = { listen: pListen, auswahl: pAuswahl, vergleich: pVergleich, athleten: pAthleten, statistik: pStatistik, einstellungen: pEinstellungen };
+    const compact = window.innerWidth > 1000 && window.innerHeight <= 860;
+    CH.setSize(compact ? 1000 : 880, compact ? 0.78 : 1);
     const body = (pages[S.page] || pListen)();
     document.body.innerHTML = nav + `<main>${cockpitHead()}${body}</main>` + telemetryFooter() + (modal ? modal() : '');
     window.scrollTo(0, y);
