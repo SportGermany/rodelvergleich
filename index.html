@@ -841,7 +841,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
 
   /* ---------- Zustand ---------- */
   const DEF = { sessions: [], aliases: {}, presets: [], notes: {}, theme: CFG.theme, page: CFG.nav[0].id,
-    cmp: { sessionIds: [], filter: 'all', nations: [], focus: null, compare: [], refs: [], runMode: 'best', view: CFG.views[0].id, active: null, tapMode: 'focus', lineMode: 'cum' },
+    cmp: { sessionIds: [], filter: 'all', nations: [], focus: null, compare: [], refs: [], runMode: 'best', view: CFG.views[0].id, active: null, tapMode: 'focus', lineMode: 'cum', mode: 'persons' },
     statSession: null, statCat: null, athlete: null, viewSession: null, open: {} };
   let S;
   try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(CFG.storageKey) || '{}')); S.cmp = Object.assign(structuredClone(DEF.cmp), S.cmp || {}); } catch (e) { S = structuredClone(DEF); }
@@ -911,6 +911,33 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
     c.refs.forEach(r => { const R = refs[r]; if (R) list.push({ key: R.key, name: R.name, short: { leader: 'Tagesbester', ideal: 'Beste Abschnitte', avg: 'Gruppen-Ø' }[r], color: 'var(--ref)', dash: true, ref: true, pick: { times: R.times, speeds: R.speeds, ranks: [], label: '' } }); });
     return { fe, list, missing, mismatch };
   }
+  // Trainings vergleichen: dieselbe(n) Person(en) über mehrere Zeitlisten derselben Bahn
+  const isSelfMode = () => S.cmp.mode === 'lists' && selSessions().length > 1;
+  const seriesFor = s => (isSelfMode() ? buildSelfSeries(s, selSessions()) : buildSeries(s));
+  const sDay = x => `${C.fmtDate(x.date).slice(0, 6)} ${x.title}`;
+  function buildSelfSeries(base, sel) {
+    const c = S.cmp, fe = findEntry(base, c.focus);
+    if (!fe) return { error: `${personName(c.focus)} ist im Bezugs-Training (${sDay(base)}) nicht dabei. Wähle oben ein anderes Bezugs-Training.` };
+    const fp = C.pickRun(fe, c.runMode);
+    if (!fp) return { error: `${fe.name} hat im Bezugs-Training keinen gültigen Lauf für „${runModeLabel(c.runMode)}“.` };
+    const same = x => x.track === base.track && x.timePoints.length === base.timePoints.length;
+    const others = sel.filter(x => x.id !== base.id).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const excluded = others.filter(x => !same(x)), usable = [base, ...others.filter(same)];
+    const keys = [c.focus, ...c.compare], multiP = keys.length > 1;
+    const list = [], missing = []; let i = 0;
+    keys.forEach(k => usable.forEach(x => {
+      const e = findEntry(x, k);
+      if (!e) { missing.push(`${personName(k)} · ${sDay(x)}`); return; }
+      const p = C.pickRun(e, c.runMode);
+      if (!p) { missing.push(`${e.name} · ${sDay(x)} (kein gültiger Lauf)`); return; }
+      const isBase = k === c.focus && x === base;
+      const short = (multiP ? e.name + ' ' + C.fmtDate(x.date).slice(0, 6) : sDay(x)) + (isBase ? ' (Bezug)' : '');
+      list.push({ key: k + '@' + x.id, name: `${e.name} · ${sDay(x)}${isBase ? ' (Bezug)' : ''}`, short, color: isBase ? 'var(--accent)' : palette(i++), pick: p, entry: e, focus: isBase });
+    }));
+    const refs = C.references(base, fe.category, { mode: c.runMode === 'avg' ? 'avg' : 'best' });
+    c.refs.forEach(r => { const R = refs[r]; if (R) list.push({ key: R.key, name: R.name, short: { leader: 'Tagesbester', ideal: 'Beste Abschnitte', avg: 'Gruppen-Ø' }[r], color: 'var(--ref)', dash: true, ref: true, pick: { times: R.times, speeds: R.speeds, ranks: [], label: '' } }); });
+    return { fe, list, missing, mismatch: [], excluded, self: true };
+  }
   const runModeLabel = m => ({ best: 'Bester Lauf', avg: 'Durchschnitt' }[m] || 'Lauf ' + String(m).replace('r', ''));
 
   /* ---------- Aufklapp-Bereiche ---------- */
@@ -975,7 +1002,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
   function telemetryFooter() {
     const c = S.cmp, { s } = cockpitCtx();
     const refLbl = (c.refs || []).map(r => (CFG.refs.find(x => x.id === r) || {}).label).filter(Boolean).join(', ') || 'keine';
-    return `<footer class="telemetry-footer"><div class="tf-info"><span>Liste: <b>${s ? esc(sLabel(s)) : '–'}</b></span><span>Lauf: <b>${esc(runModeLabel(c.runMode))}</b></span><span>Referenz: <b>${esc(refLbl)}</b></span><span>Δ-Modus: <b>${c.lineMode === 'sec' ? 'Sektor' : 'Kumulativ'}</b></span><span>Vergleich: <b>${c.compare.length}</b> Pers.</span></div><div class="tf-actions">${S.page !== 'vergleich' ? `<button class="btn small" data-a="page" data-id="vergleich">Zum Vergleich</button>` : ''}<button class="btn small" data-a="page" data-id="einstellungen">Optionen</button></div></footer>`;
+    return `<footer class="telemetry-footer"><div class="tf-info"><span>Liste: <b>${s ? esc(sLabel(s)) : '–'}</b></span><span>Modus: <b>${c.mode === 'lists' ? 'Trainings' : 'Personen'}</b></span><span>Lauf: <b>${esc(runModeLabel(c.runMode))}</b></span><span>Referenz: <b>${esc(refLbl)}</b></span><span>Δ-Modus: <b>${c.lineMode === 'sec' ? 'Sektor' : 'Kumulativ'}</b></span><span>Vergleich: <b>${c.compare.length}</b> Pers.</span></div><div class="tf-actions">${S.page !== 'vergleich' ? `<button class="btn small" data-a="page" data-id="vergleich">Zum Vergleich</button>` : ''}<button class="btn small" data-a="page" data-id="einstellungen">Optionen</button></div></footer>`;
   }
 
   /* ---------- Seite: Listen ---------- */
@@ -1137,16 +1164,18 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
     if (!sel.length) return `<div class="card empty">Wähle mindestens eine Zeitliste.</div>`;
     if (!c.focus) return `<div class="card empty">Tippe eine Person an, um sie als ${CFG.texts.focusTag} festzulegen. Dann Vergleichspersonen wählen.</div>`;
     if (!c.active || !c.sessionIds.includes(c.active)) c.active = c.sessionIds.find(id => findEntry(sessById(id), c.focus)) || c.sessionIds[0];
-    const s = sessById(c.active);
-    let h = '';
+    const s = sessById(c.active), self = c.mode === 'lists';
+    let h = `<div class="card"><div class="row"><div class="seg"><button class="${!self ? 'on' : ''}" data-a="cmpMode" data-v="persons">Personen vergleichen</button><button class="${self ? 'on' : ''}" data-a="cmpMode" data-v="lists">Trainings vergleichen</button></div><span class="muted" style="font-size:15px;flex:1;min-width:240px">${self ? `Gleiche Person über mehrere Zeitlisten: ${esc(personName(c.focus))}${c.compare.length ? ' (+ ' + c.compare.length + ' weitere)' : ''} in jedem gewählten Training.` : 'Verschiedene Personen innerhalb einer Zeitliste.'}</span></div></div>`;
+    if (self && sel.length < 2) h += `<div class="hint">Für „Trainings vergleichen“ in Schritt 1 <b>mindestens zwei Zeitlisten</b> antippen, z. B. deine Trainings auf derselben Bahn. Oder unter „Athleten“ auf „Trainings vergleichen“ tippen.</div>`;
     if (sel.length > 1) {
-      h += `<div class="row" style="margin-bottom:12px"><span class="muted">Detail für Liste:</span><div class="pills">` + sel.map(x => `<button class="pill ${x.id === s.id ? 'on' : ''}" data-a="active" data-id="${x.id}">${esc(sLabel(x))}</button>`).join('') + `</div></div>`;
-      if (new Set(sel.map(x => x.track)).size > 1) h += `<div class="warnbox">Unterschiedliche Bahnen gewählt: Die Grafiken zeigen jeweils eine Liste. Bahnübergreifend werden nur Ränge, Abstände in % und Geschwindigkeiten verglichen (Tabelle „Listenübergreifend“).</div>`;
+      h += `<div class="row" style="margin-bottom:12px"><span class="muted">${self ? 'Bezugs-Training (Nulllinie):' : 'Detail für Liste:'}</span><div class="pills">` + sel.map(x => `<button class="pill ${x.id === s.id ? 'on' : ''}" data-a="active" data-id="${x.id}">${esc(sLabel(x))}</button>`).join('') + `</div></div>`;
+      if (!self && new Set(sel.map(x => x.track)).size > 1) h += `<div class="warnbox">Unterschiedliche Bahnen gewählt: Die Grafiken zeigen jeweils eine Liste. Bahnübergreifend werden nur Ränge, Abstände in % und Geschwindigkeiten verglichen (Tabelle „Listenübergreifend“).</div>`;
       h += acc('cross', 'Listenübergreifend', sel.length + ' Listen · Ränge und Abstände in %', () => crossTable(sel), false);
     }
-    const B = buildSeries(s);
+    const B = seriesFor(s);
     if (B.error) return h + `<div class="card empty">${esc(B.error)}</div>`;
-    if (B.missing.length) h += `<div class="warnbox">Nicht in dieser Liste: ${B.missing.map(esc).join(', ')}</div>`;
+    if (B.self && B.excluded.length) h += `<div class="warnbox">Andere Bahn oder andere Messpunkte als das Bezugs-Training, daher nicht in den Grafiken: ${B.excluded.map(sDay).map(esc).join(', ')}. Vergleich dieser Listen nur in % unter „Listenübergreifend“.</div>`;
+    if (B.missing.length) h += `<div class="warnbox">${B.self ? 'Nicht dabei oder ohne gültigen Lauf' : 'Nicht in dieser Liste'}: ${B.missing.map(esc).join(', ')}</div>`;
     if (B.mismatch.length) h += `<div class="warnbox">Andere Kategorie/Starthöhe als ${esc(B.fe.name)} (${esc(B.fe.category)}): ${B.mismatch.map(esc).join(', ')} – nur bedingt vergleichbar.</div>`;
     if (F.resultCard) h += resultCard(s, B);
     h += `<div class="cockpit-tabs view-tabs">` + CFG.views.map(v => `<button class="${c.view === v.id ? 'on' : ''}" data-a="view" data-v="${v.id}">${v.label}</button>`).join('') + `</div>`;
@@ -1183,6 +1212,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
   }
   function deltaText(s, B) {
     if (B.list.length < 2) return '';
+    if (B.self) return `<p class="muted" style="margin:0;font-size:14.5px">Nulllinie = Bezugs-Training. Liegt eine Linie unter null, war das Bezugs-Training bis dahin schneller als dieses Training; steigt sie in einem Abschnitt, war das Bezugs-Training dort langsamer.</p>`;
     return `<p class="muted" style="margin:0;font-size:14.5px">${CFG.deltaPerspective === 'me' ? 'Steigt die Linie, verliert ' + esc(B.list[0].short) + ' in diesem Abschnitt Zeit; fällt sie, gewinnt er/sie Zeit.' : 'Referenzperson = Nulllinie. Oberhalb: Rückstand der anderen, unterhalb: Vorsprung.'}</p>`;
   }
   // Abschnitte
@@ -1307,7 +1337,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
   function profile(key) {
     const items = sortedSessions().map(s => ({ s, e: findEntry(s, key) })).filter(x => x.e).reverse();
     const name = personName(key);
-    let h = `<div class="card"><div class="row"><h2 style="margin:0">${esc(name)}</h2><span class="spacer"></span><button class="btn small primary" data-a="setFocus" data-k="${esc(key)}">Als ${CFG.texts.focusTag} vergleichen</button></div>`;
+    let h = `<div class="card"><div class="row"><h2 style="margin:0">${esc(name)}</h2><span class="spacer"></span>${items.length > 1 ? `<button class="btn small" data-a="selfCompare" data-k="${esc(key)}">Trainings vergleichen</button>` : ''}<button class="btn small primary" data-a="setFocus" data-k="${esc(key)}">Als ${CFG.texts.focusTag} vergleichen</button></div>`;
     const gaps = items.map(({ s, e }) => { const p = C.pickRun(e, 'best'); if (!p) return null; const rows = C.sectorRanks(s, e.category, 'best'); const best = Math.min(...rows.map(r => r.p.times.at(-1))); const me = rows.find(r => r.e === e); return { s, e, p, gap: pct(p.times.at(-1), best), rank: me ? me.pointRank.at(-1) : null, of: rows.length, rows, me }; });
     const valid = gaps.filter(Boolean);
     const sds = items.map(x => C.consistency(x.e).sd).filter(v => v != null);
@@ -1412,10 +1442,18 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
     runMode: d => { S.cmp.runMode = d.v; save(); render(); },
     view: d => { S.cmp.view = d.v; save(); render(); },
     active: d => { S.cmp.active = d.id; save(); render(); },
+    cmpMode: d => { S.cmp.mode = d.v; if (d.v === 'lists' && S.cmp.sessionIds.length < 2) S.open['s-lists'] = true; save(); render(); },
+    selfCompare: d => {
+      const c = S.cmp, mine = sortedSessions().filter(s => findEntry(s, d.k));
+      if (mine.length < 2) { toast('Für diese Person gibt es nur eine Zeitliste.'); return; }
+      const track = mine[0].track, ids = mine.filter(s => s.track === track).slice(0, 6).map(s => s.id);
+      c.focus = d.k; c.compare = []; c.mode = 'lists'; c.sessionIds = ids.length > 1 ? ids : mine.slice(0, 6).map(s => s.id); c.active = c.sessionIds[0];
+      S.page = 'vergleich'; save(); render(); window.scrollTo(0, 0);
+    },
     acc: (d, el) => { const open = !isOpen(d.id, d.def === '1'); if (d.group) document.querySelectorAll(`[data-group="${d.group}"]`).forEach(b => { if (b.dataset.id !== d.id) S.open[b.dataset.id] = false; }); S.open[d.id] = open; save(); render(); if (open) { const n = document.getElementById('acc-' + d.id); if (n) { const r = n.getBoundingClientRect(); if (r.top < 0 || r.top > window.innerHeight * 0.6) window.scrollBy({ top: r.top - 90, behavior: 'smooth' }); } } },
     accAll: d => { d.ids.split(',').forEach(id => { S.open[id] = d.v === '1'; }); save(); render(); },
     lineMode: d => { S.cmp.lineMode = d.v; save(); render(); },
-    savePreset: () => { const name = prompt('Name für dieses Vergleichsprofil:', S.cmp.focus ? personName(S.cmp.focus) + ' vs. ' + S.cmp.compare.length : 'Profil'); if (!name) return; const { sessionIds, filter, nations, focus, compare, refs, runMode } = S.cmp; S.presets.push({ name, cfg: structuredClone({ sessionIds, filter, nations, focus, compare, refs, runMode }) }); save(); render(); },
+    savePreset: () => { const name = prompt('Name für dieses Vergleichsprofil:', S.cmp.focus ? personName(S.cmp.focus) + ' vs. ' + S.cmp.compare.length : 'Profil'); if (!name) return; const { sessionIds, filter, nations, focus, compare, refs, runMode, mode } = S.cmp; S.presets.push({ name, cfg: structuredClone({ sessionIds, filter, nations, focus, compare, refs, runMode, mode }) }); save(); render(); },
     loadPreset: d => { Object.assign(S.cmp, structuredClone(S.presets[+d.i].cfg)); S.cmp.sessionIds = S.cmp.sessionIds.filter(sessById); save(); render(); toast('Profil geladen'); },
     delPreset: d => { if (confirm('Profil löschen?')) { S.presets.splice(+d.i, 1); save(); render(); } },
     athlete: d => { S.athlete = d.k; save(); render(); },
@@ -1428,7 +1466,7 @@ main{padding-bottom:calc(84px + env(safe-area-inset-bottom));padding-right:max(2
     backup: () => { download(new Blob([JSON.stringify({ app: CFG.storageKey, version: 1, exported: new Date().toISOString(), data: S }, null, 1)], { type: 'application/json' }), `rodel-zeitlisten-backup-${new Date().toISOString().slice(0, 10)}.json`); },
     wipe: () => { if (confirm('Wirklich alle Zeitlisten, Profile und Notizen löschen?')) { S = structuredClone(DEF); save(); render(); } },
     png: d => { const svg = document.getElementById(d.id); if (svg) CH.toPng(svg, (d.title || 'grafik').replace(/[^\wäöüÄÖÜß .-]+/g, '').replace(/\s+/g, '_') + '.png', d.title); },
-    csvCompare: () => { const s = sessById(S.cmp.active), B = buildSeries(s); if (B.error) return; const f = B.list[0]; const head = ['Name', 'Lauf', ...s.timePoints.flatMap(p => [p, p + ' Abschnitt', p + ' Δ']), ...s.speedPoints.map(p => p + ' km/h')]; const rows = [head]; B.list.forEach(o => { const os = C.sectors(o.pick.times); rows.push([o.name, o.pick.label || '', ...o.pick.times.flatMap((t, k) => [csvNum(t), csvNum(os[k]), o === f ? '' : csvNum(t != null && f.pick.times[k] != null ? t - f.pick.times[k] : null)]), ...s.speedPoints.map((_, k) => (o.pick.speeds?.[k] == null ? '' : String(o.pick.speeds[k]).replace('.', ',')))]); }); csvDownload(rows, `vergleich-${s.date}.csv`); },
+    csvCompare: () => { const s = sessById(S.cmp.active), B = seriesFor(s); if (B.error) return; const f = B.list[0]; const head = ['Name', 'Lauf', ...s.timePoints.flatMap(p => [p, p + ' Abschnitt', p + ' Δ']), ...s.speedPoints.map(p => p + ' km/h')]; const rows = [head]; B.list.forEach(o => { const os = C.sectors(o.pick.times); rows.push([o.name, o.pick.label || '', ...o.pick.times.flatMap((t, k) => [csvNum(t), csvNum(os[k]), o === f ? '' : csvNum(t != null && f.pick.times[k] != null ? t - f.pick.times[k] : null)]), ...s.speedPoints.map((_, k) => (o.pick.speeds?.[k] == null ? '' : String(o.pick.speeds[k]).replace('.', ',')))]); }); csvDownload(rows, `vergleich-${s.date}.csv`); },
     csvSession: d => { const s = sessById(d.id); const rows = [['Startnr', 'Name', 'Nation', 'Kategorie', 'Lauf', 'Status', ...s.timePoints, ...s.speedPoints.map(p => p + ' km/h')]]; s.entries.forEach(e => e.runs.forEach(r => rows.push([e.bib, e.name, e.nation, e.category, r.n, r.status.toUpperCase(), ...r.times.map(csvNum), ...r.speeds.map(v => (v == null ? '' : String(v).replace('.', ',')))]))); csvDownload(rows, `${s.track}-${s.date}.csv`.replace(/\s+/g, '_')); },
   };
   const CHG = {
