@@ -887,7 +887,7 @@ a.btn{color:inherit;text-decoration:none}
   let installEvt = null;
   const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (S.page === 'listen') render(); });
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (started && S.page === 'listen') render(); });
   function installBox() {
     if (standalone() || location.protocol === 'file:') return '';
     if (installEvt) return `<div class="hint" style="margin-top:14px"><b>Als App installieren:</b> legt „Rodel Vergleich“ als eigenes Symbol auf den Startbildschirm, startet ohne Browserleiste und funktioniert offline. <button class="btn small primary" data-a="install" style="margin-left:8px">Jetzt installieren</button></div>`;
