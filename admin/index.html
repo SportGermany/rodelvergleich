@@ -176,7 +176,8 @@ a.btn{color:inherit;text-decoration:none}
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   const toMs = s => { s = String(s).replace(',', '.'); const m = s.match(/^(\d+):(.*)$/); return Math.round(((m ? +m[1] * 60 + parseFloat(m[2]) : parseFloat(s))) * 1000); };
 
-  function stripDia(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss'); }
+  // Umlaute einheitlich: Pfnür = Pfnuer, Müller = Mueller, Strauß = Strauss
+  function stripDia(s) { return s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   function titleCase(w) {
     return w.toLowerCase().replace(/(^|[\s\-'])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
   }
